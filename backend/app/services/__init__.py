@@ -22,6 +22,7 @@ from app.services.retrain import RetrainService
 from app.services.comparison import ComparisonService
 from app.services.tag import TagService
 from app.services.overdue import OverdueService
+from app.services.evidence import EvidenceModuleService
 
 SERVICES: dict[str, BaseModuleService] = {
     "case": CaseService(),
@@ -44,6 +45,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "comparison": ComparisonService(),
     "tag": TagService(),
     "overdue": OverdueService(),
+    "evidence": EvidenceModuleService(),
 }
 
 

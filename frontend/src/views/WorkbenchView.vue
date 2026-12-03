@@ -60,6 +60,24 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="moduleKey === 'prediction'"
+              class="link evidence-entry"
+              type="button"
+              :data-testid="`goto-evidence-${row.id}`"
+              @click="openEvidence(row)"
+            >
+              证据回放
+            </button>
+            <button
+              v-if="moduleKey === 'review'"
+              class="link evidence-entry"
+              type="button"
+              :data-testid="`goto-review-evidence-${row.id}`"
+              @click="openEvidence(row)"
+            >
+              复核证据联
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -95,6 +113,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import {
   createEntry,
@@ -106,6 +125,7 @@ import {
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
+const router = useRouter()
 const meta = moduleMeta(props.moduleKey)
 const rows = ref<EntryRow[]>([])
 const total = ref(0)
@@ -190,5 +210,30 @@ async function reload() {
   }
 }
 
+function evidenceLinkCode(row: EntryRow): string {
+  const direct = String((row as Record<string, unknown>)['证据联'] ?? '').trim()
+  if (direct) return direct
+  const registry = String(row['登记编号'] ?? '')
+  if (registry === 'PRED-AFTER-081' || registry === 'REVI-AFTER-081') return 'EVL-AFTER-81'
+  return ''
+}
+
+function openEvidence(row: EntryRow) {
+  const code = evidenceLinkCode(row)
+  if (!code) {
+    errorMessage.value = '该记录尚未关联复核证据联'
+    return
+  }
+  void router.push({ path: '/evidence', query: { link: code } })
+}
+
 onMounted(reload)
 </script>
+
+<style scoped>
+.evidence-entry {
+  font-weight: 700;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+</style>

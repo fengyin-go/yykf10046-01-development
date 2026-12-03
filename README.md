@@ -77,3 +77,42 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 复核证据联（S11）
+
+预测结果可回看「分数来自哪些原句、当时命中哪些词、启用哪版词表与模型」。
+新增独立子系统 `app/evidence/`（SQLite 库 `backend/runtime/evidence.sqlite3`）与
+专用路由 `/api/evidence-chain/*`，前端页面为侧边栏「复核证据联」（`/evidence`），
+并在「预测结果」行提供`证据回放`、「人工复核」行提供`复核证据联`入口。
+
+核心不变量：证据联在预测出具时冻结 `原分 + 命中字句 + 词条权重 + 词表快照 + 模型版本`；
+案例改稿后按句子内容锚点（文本哈希）重新定位老句；词表换版、分批退回旧词条、
+重算分数都只产生对照与新联，**重算的 73 不能覆盖已出具的原分 81**；
+已领取证据在换版中断/离线期间仍可回放，缺件可「退回补齐/错配退回」，原联始终可查。
+
+标准场景数据：售后案例 `CASE-AFTER-01` 的原句在旧词表 `WL-AFTER-V1` +
+`售后文本分类模型 v2.1` 下原分 **81**（基数 18 + 权重合计 63）；
+更正词表 `WL-AFTER-V2` 退回误收词条「不处理」(权重 8) 后同句重算 **73**；
+在原句前增补中性补充段后，改稿新预测仍为 **73**。
+
+主要接口：
+
+| 方法与路径 | 作用 |
+| --- | --- |
+| `GET /api/evidence-chain/bootstrap` | 一次性读取场景：案例、词表、模型、证据联、领取、复核、退回、时间线 |
+| `GET /api/evidence-chain/links/{code}/replay` | 回放：原分、命中原句（高亮）、命中词与权重、词表/模型快照、改稿后定位、73 对照、缺件 |
+| `GET /api/evidence-chain/links/{code}/completeness` | 证据包完整性与缺少的证明项 |
+| `POST /api/evidence-chain/links/{code}/claim` | 分析员领取证据联 |
+| `POST /api/evidence-chain/links/{code}/packets/receive` | 登记 `fragments`（片段包）/ `score`（分数回包）送达 |
+| `POST /api/evidence-chain/cases/{key}/revise` | 案例改稿（`paragraph` 增补 / `text` 全文 / `insert_before_anchor`） |
+| `GET/POST /api/evidence-chain/vocabularies`、`/switch`、`/switch/resume`、`/return-batch` | 词表版本、换版（可 `interrupt`）、续跑与分批退回旧词条 |
+| `POST /api/evidence-chain/predictions` | 按当前/指定词表发起新预测并自动建立新证据联 |
+| `GET /api/evidence-chain/reviews/{code}/detail` | 人工复核详情：已领片段 + 关联证据与原分 |
+| `POST /api/evidence-chain/reviews/{code}/return` | 错配退回 / 退回补齐，原联保留可查 |
+| `POST /api/evidence-chain/scenario/reset` | 重置为标准演练场景 |
+
+同一批证据联也通过通用资源路由暴露为 `evidence` 模块：
+`GET /api/evidence`、`GET /api/evidence/{id}`（含 replay）、
+`POST /api/evidence/{id}/actions`（动作：`领取证据`、`回放证据`、`片段送达`、
+`分数回包`、`退回证据`、`退回补齐`）。
+
